@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import replace
 
+import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.feature_extraction.text import TfidfVectorizer
 
@@ -25,15 +26,25 @@ def cluster_questions(
     if not records:
         return [], []
 
-    count = safe_cluster_count(len(records), cluster_count)
     texts = [_record_text(record) for record in records]
+    distinct_text_count = len({text for text in texts if text})
+    if distinct_text_count == 0:
+        return _single_cluster(records)
+
+    count = min(safe_cluster_count(len(records), cluster_count), distinct_text_count)
 
     try:
-        vectorizer = TfidfVectorizer(max_features=2000, ngram_range=(1, 2), min_df=1)
+        vectorizer = TfidfVectorizer(
+            max_features=2000,
+            analyzer="char_wb",
+            ngram_range=(2, 4),
+            min_df=1,
+        )
         matrix = vectorizer.fit_transform(texts)
     except ValueError:
         return _single_cluster(records)
 
+    count = min(count, _distinct_vector_count(matrix))
     model = KMeans(n_clusters=count, n_init=10, random_state=42)
     labels = model.fit_predict(matrix)
 
@@ -86,7 +97,7 @@ def _single_cluster(records: list[RequestRecord]) -> tuple[list[RequestRecord], 
 
 
 def _record_text(record: RequestRecord) -> str:
-    return (record.content_norm or record.content or "").strip()
+    return record.content_norm.strip() or record.content.strip()
 
 
 def _cluster_name(cluster_id: int) -> str:
@@ -94,11 +105,27 @@ def _cluster_name(cluster_id: int) -> str:
 
 
 def _representative_questions(records: list[RequestRecord], limit: int = 5) -> list[dict[str, object]]:
-    counts = Counter(record.content for record in records)
+    display_texts = [_display_text(record) for record in records]
+    non_empty_texts = [text for text in display_texts if text]
+    if not non_empty_texts:
+        return [{"question": "（空内容）", "count": len(records)}]
+
+    counts = Counter(non_empty_texts)
     return [
         {"question": question, "count": count}
         for question, count in counts.most_common(limit)
     ]
+
+
+def _display_text(record: RequestRecord) -> str:
+    return record.content.strip() or record.content_norm.strip()
+
+
+def _distinct_vector_count(matrix) -> int:
+    dense = matrix.toarray()
+    if dense.size == 0:
+        return 0
+    return int(len(np.unique(dense, axis=0)))
 
 
 def _top_keywords(
