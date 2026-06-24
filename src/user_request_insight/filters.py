@@ -77,9 +77,7 @@ def _is_question_like(text: str) -> bool:
 def _is_video_template_command(text: str) -> bool:
     return (
         text.startswith(("extract ", "please extract ", "help me extract "))
-        or "help me extract" in text
         or text.startswith(("帮我", "请"))
-        or "帮我从视频里提取" in text
     )
 
 
@@ -100,7 +98,6 @@ def _is_system_template(text: str) -> bool:
         and "video" in text
         and "character animation" in text
         and _is_video_template_command(text)
-        and not _is_question_like(text)
     )
     chinese_image_template = (
         _contains_all(text, ("提取", "图片", "主体内容"))
@@ -113,7 +110,6 @@ def _is_system_template(text: str) -> bool:
         and _has_any(text, ("动作", "表情"))
         and _has_any(text, ("角色动画", "动画"))
         and _is_video_template_command(text)
-        and not _is_question_like(text)
     )
     return (
         english_image_template

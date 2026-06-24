@@ -41,8 +41,15 @@ def test_filters_image_and_video_system_templates() -> None:
         classify_filter_reason("extract an action from the video and generate a character animation")
         == "system_template"
     )
+    assert (
+        classify_filter_reason(
+            "please extract an action from the video and generate a character animation?"
+        )
+        == "system_template"
+    )
     assert classify_filter_reason("请提取这张图片的主体内容并生成组合物") == "system_template"
     assert classify_filter_reason("帮我从视频里提取一个动作并生成角色动画") == "system_template"
+    assert classify_filter_reason("帮我从视频里提取一个动作并生成角色动画？") == "system_template"
 
 
 def test_keeps_real_questions() -> None:
