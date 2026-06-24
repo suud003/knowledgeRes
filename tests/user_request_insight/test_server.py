@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import csv
+
+from fastapi.testclient import TestClient
+
+from user_request_insight.server import create_app
+from user_request_insight.storage import InsightStore
+
+
+REQUIRED_ROW = {
+    "dt": "2026-06-01",
+    "dteventtime": "2026-06-01 10:00:00",
+    "uid": "u1",
+    "vopenid": "v1",
+    "competency_tag_v2": "wow",
+    "locallang": "zh",
+    "sceneid": "scene",
+    "chatsubscene": "chat",
+    "intent": r'["intent", "qa"]',
+    "content": "如何用可视化编程分发装备？",
+}
+
+
+def _write_csv(path, rows: list[dict[str, str]], fieldnames=None) -> None:
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames or list(REQUIRED_ROW))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _client(tmp_path) -> TestClient:
+    app = create_app(InsightStore(tmp_path / "store"))
+    return TestClient(app)
+
+
+def test_upload_and_fetch_dataset(tmp_path) -> None:
+    csv_path = tmp_path / "requests.csv"
+    _write_csv(csv_path, [REQUIRED_ROW])
+    client = _client(tmp_path)
+
+    with csv_path.open("rb") as handle:
+        response = client.post(
+            "/api/upload",
+            data={"batch_id": "week-1", "cluster_count": "12"},
+            files={"file": ("requests.csv", handle, "text/csv")},
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["batch"]["batch_id"] == "week-1"
+    assert payload["batch"]["real_rows"] == 1
+    assert payload["clusters"]
+    assert payload["opportunities"]
+
+    batches = client.get("/api/batches")
+    assert batches.status_code == 200
+    assert [batch["batch_id"] for batch in batches.json()] == ["week-1"]
+
+    saved = client.get("/api/datasets/week-1")
+    assert saved.status_code == 200
+    assert saved.json()["batch"]["batch_id"] == "week-1"
+    assert saved.json()["requests"][0]["content"] == "如何用可视化编程分发装备？"
+
+
+def test_missing_batch_returns_404(tmp_path) -> None:
+    response = _client(tmp_path).get("/api/datasets/week-missing")
+
+    assert response.status_code == 404
+
+
+def test_bad_csv_missing_columns_returns_400(tmp_path) -> None:
+    csv_path = tmp_path / "bad.csv"
+    _write_csv(csv_path, [{"content": "如何用可视化编程分发装备？"}], fieldnames=["content"])
+    client = _client(tmp_path)
+
+    with csv_path.open("rb") as handle:
+        response = client.post(
+            "/api/upload",
+            data={"batch_id": "week-1"},
+            files={"file": ("bad.csv", handle, "text/csv")},
+        )
+
+    assert response.status_code == 400
+    assert "Missing required columns" in response.json()["detail"]
+
+
+def test_invalid_batch_id_upload_returns_400_without_writing_outside_store(tmp_path) -> None:
+    csv_path = tmp_path / "requests.csv"
+    _write_csv(csv_path, [REQUIRED_ROW])
+    client = _client(tmp_path)
+
+    with csv_path.open("rb") as handle:
+        response = client.post(
+            "/api/upload",
+            data={"batch_id": "../escape"},
+            files={"file": ("requests.csv", handle, "text/csv")},
+        )
+
+    assert response.status_code == 400
+    assert "Invalid batch_id" in response.json()["detail"]
+    assert not (tmp_path / "escape").exists()
+    assert not (tmp_path / "store" / "batches" / "escape").exists()
+
+
+def test_index_returns_200_without_static_frontend(tmp_path) -> None:
+    response = _client(tmp_path).get("/")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]

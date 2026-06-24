@@ -1,6 +1,99 @@
-"""CLI entry point placeholder for the user request insight workbench."""
+"""FastAPI backend for the user request insight workbench."""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+from dataclasses import replace
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from user_request_insight.analyzer import analyze_clusters
+from user_request_insight.clustering import cluster_questions
+from user_request_insight.processor import ProcessingError, process_csv
+from user_request_insight.storage import DEFAULT_STORE_DIR, InsightStore
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def create_app(store: InsightStore | None = None) -> FastAPI:
+    """Create the workbench API application."""
+    insight_store = store or InsightStore(DEFAULT_STORE_DIR)
+    api = FastAPI(title="User Request Insight Workbench")
+
+    if STATIC_DIR.exists():
+        api.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @api.get("/", response_class=HTMLResponse)
+    def index():
+        index_path = STATIC_DIR / "index.html"
+        if index_path.exists():
+            return FileResponse(index_path)
+        return HTMLResponse(
+            "<!doctype html><html><body><h1>User Request Insight Workbench</h1></body></html>"
+        )
+
+    @api.get("/api/batches")
+    def list_batches():
+        return insight_store.list_batches()
+
+    @api.get("/api/datasets/{batch_id}")
+    def get_dataset(batch_id: str):
+        try:
+            return insight_store.load_dataset(batch_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=f"Batch not found: {batch_id}") from exc
+
+    @api.post("/api/upload")
+    def upload_dataset(
+        file: UploadFile = File(...),
+        batch_id: str = Form(...),
+        cluster_count: int = Form(12),
+    ):
+        tmp_path: Path | None = None
+        try:
+            insight_store.batch_dir(batch_id)
+            with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as handle:
+                tmp_path = Path(handle.name)
+                shutil.copyfileobj(file.file, handle)
+
+            processed = process_csv(tmp_path, batch_id=batch_id)
+            clustered_requests, clusters = cluster_questions(
+                processed.requests, cluster_count
+            )
+            processed = replace(processed, requests=clustered_requests)
+            analyzed_clusters, opportunities = analyze_clusters(clusters)
+            insight_store.save_dataset(processed, analyzed_clusters, opportunities)
+
+            payload = processed.to_dict()
+            payload["clusters"] = [
+                cluster.to_dict() for cluster in analyzed_clusters
+            ]
+            payload["opportunities"] = [
+                opportunity.to_dict() for opportunity in opportunities
+            ]
+            return payload
+        except (ProcessingError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        finally:
+            file.file.close()
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+
+    return api
+
+
+app = create_app()
 
 
 def main() -> None:
-    """Run the placeholder CLI until the server implementation lands."""
-    print("User request insight workbench server is not implemented yet.")
+    """Run the workbench API with uvicorn."""
+    import uvicorn
+
+    uvicorn.run("user_request_insight.server:app", host="127.0.0.1", port=8765)
