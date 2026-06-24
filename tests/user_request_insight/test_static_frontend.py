@@ -22,10 +22,21 @@ def test_html_contains_required_chinese_text() -> None:
     html = _read_static("index.html")
 
     for text in [
+        "用户请求洞察工作台",
         "上传 CSV",
+        "批次",
         "用户层级",
         "用户意图",
+        "语言",
+        "场景",
+        "问题簇",
         "解决路径",
+        "优先级",
+        "关键词",
+        "重置筛选",
+        "原始请求",
+        "真实诉求",
+        "已过滤",
         "用户问题专辑",
         "AI 功能机会池",
         "问题簇总览",
@@ -61,8 +72,23 @@ def test_javascript_uses_required_api_endpoints_and_escapes_dynamic_text() -> No
     assert "/api/upload" in js
     assert "/api/batches" in js
     assert "/api/datasets/" in js
+    assert 'formData.append("cluster_count"' in js or "formData.append('cluster_count'" in js
+    assert "loadBatches();" in js
     assert "function escapeHtml" in js or "const escapeHtml" in js
     assert "escapeHtml(" in js
+
+
+def test_opportunity_rendering_uses_current_filtered_request_set() -> None:
+    js = _read_static("app.js")
+    render_opportunities = js[
+        js.index("function renderOpportunities") : js.index(
+            "function renderOpportunityCard"
+        )
+    ]
+
+    assert "state.filteredRequests" in render_opportunities
+    assert "problem_cluster_id" in render_opportunities
+    assert "visibleClusterIds" in render_opportunities
 
 
 def test_css_contains_responsive_media_query() -> None:
