@@ -87,6 +87,26 @@ def test_process_csv_maps_editor_risk_questions_to_ops_config(tmp_path) -> None:
     assert dataset.requests[0].priority == "三级"
 
 
+def test_process_csv_prioritizes_editor_category_over_config_cluster(tmp_path) -> None:
+    csv_path = tmp_path / "editor-config.csv"
+    _write_csv(
+        csv_path,
+        [
+            {
+                **REQUIRED_ROW,
+                "intent": r'["intent", "qa", "editor_rules"]',
+                "content": "编辑器里怎么配置发布权限？",
+            }
+        ],
+    )
+
+    dataset = process_csv(csv_path, batch_id="week-editor-config")
+
+    assert dataset.requests[0].product_category == "编辑器操作/规则咨询"
+    assert dataset.requests[0].tendency_cluster == "可视化编程与装备配置"
+    assert dataset.requests[0].solution_path == "ops_config"
+
+
 def test_process_csv_uses_batch_real_count_for_priority_hint(tmp_path) -> None:
     csv_path = tmp_path / "high-volume-ops-config.csv"
     rows = [

@@ -159,12 +159,12 @@ def tendency_cluster(intent: str, text: str) -> str:
 
 
 def solution_path_for(category: str, cluster: str) -> SolutionPath:
+    if category == "编辑器操作/规则咨询":
+        return "ops_config"
     if cluster in {"可视化编程与装备配置", "组合物/道具资产生成"}:
         return "model"
     if cluster == "性能负载与优化":
         return "code"
-    if category == "编辑器操作/规则咨询":
-        return "ops_config"
     if category in {"知识问答/规则查询", "素材搜索/推荐"}:
         return "product_feature"
     return "product_feature"
