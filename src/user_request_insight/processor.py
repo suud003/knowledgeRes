@@ -133,7 +133,7 @@ def solution_path_for(category: str, cluster: str) -> SolutionPath:
 
 
 def priority_for(row_count_hint: int, path: SolutionPath) -> str:
-    if row_count_hint >= 20 or path == "code":
+    if row_count_hint >= 1000 or path == "code":
         return "一级"
     if row_count_hint >= 5 or path in {"model", "product_feature"}:
         return "二级"
@@ -159,6 +159,7 @@ def process_csv(path: Path, batch_id: str) -> ProcessedDataset:
         category = product_category(leaf, content_norm)
         cluster = tendency_cluster(leaf, content_norm)
         path_value = solution_path_for(category, cluster)
+        real_index = len(records) + 1
 
         records.append(
             RequestRecord(
@@ -174,7 +175,7 @@ def process_csv(path: Path, batch_id: str) -> ProcessedDataset:
                 tendency_cluster=cluster,
                 user_need_theme=cluster,
                 solution_path=path_value,
-                priority=priority_for(1, path_value),
+                priority=priority_for(real_index, path_value),
             )
         )
 

@@ -5,7 +5,7 @@ import csv
 import pytest
 
 from user_request_insight.models import ClusterSummary
-from user_request_insight.processor import ProcessingError, intent_leaf, process_csv
+from user_request_insight.processor import ProcessingError, intent_leaf, priority_for, process_csv
 
 
 REQUIRED_ROW = {
@@ -57,6 +57,7 @@ def test_process_csv_filters_and_derives_request_records(tmp_path) -> None:
     assert dataset.batch.filtered_rows == 1
     assert dataset.requests[0].intent_leaf == "qa"
     assert dataset.requests[0].solution_path == "model"
+    assert dataset.requests[0].priority == "二级"
     assert dataset.requests[1].intent_leaf == "modgen"
     assert dataset.filtered_counts == {"low_information": 1}
 
@@ -74,6 +75,12 @@ def test_process_csv_requires_expected_columns(tmp_path) -> None:
 
 def test_intent_leaf_combines_non_root_parts() -> None:
     assert intent_leaf(r'["intent", "modgen", "qa"]') == "modgen+qa"
+
+
+def test_priority_for_uses_plan_thresholds() -> None:
+    assert priority_for(999, "model") == "二级"
+    assert priority_for(1000, "model") == "一级"
+    assert priority_for(1, "code") == "一级"
 
 
 def test_cluster_summary_defaults_serialize() -> None:
