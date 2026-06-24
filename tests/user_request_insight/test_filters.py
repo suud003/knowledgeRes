@@ -28,9 +28,17 @@ def test_filters_image_and_video_system_templates() -> None:
         == "system_template"
     )
     assert (
+        classify_filter_reason("extract main content of image and generate combined object")
+        == "system_template"
+    )
+    assert (
         classify_filter_reason(
             "help me extract an emote from the video and generate a character animation."
         )
+        == "system_template"
+    )
+    assert (
+        classify_filter_reason("extract an action from the video and generate a character animation")
         == "system_template"
     )
     assert classify_filter_reason("请提取这张图片的主体内容并生成组合物") == "system_template"
@@ -48,5 +56,13 @@ def test_keeps_real_questions_that_mention_template_terms() -> None:
     assert is_real_user_request(
         "Can the model identify the main content of the image and explain it to me?"
     )
+    assert is_real_user_request(
+        "Can you analyze the main content of this image and generate a short explanation?"
+    )
+    assert is_real_user_request(
+        "How do I extract action from video while keeping character animation smooth?"
+    )
     assert is_real_user_request("视频里的动作不流畅，怎么优化角色动画？")
     assert is_real_user_request("图片主体内容识别失败怎么办？")
+    assert is_real_user_request("我想根据图片主体内容生成玩法说明，应该怎么写？")
+    assert is_real_user_request("我从视频里提取动作后角色动画不流畅，怎么优化？")
