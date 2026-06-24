@@ -181,6 +181,45 @@ def test_analyze_clusters_keeps_english_performance_report_failure_as_code() -> 
     assert analyzed[0].priority == "一级"
 
 
+def test_analyze_clusters_maps_english_editor_risk_failure_to_ops_config() -> None:
+    editor_risk_failure_cluster = cluster(
+        keywords=["editor", "permission", "risk", "failed"],
+        questions=["editor permission risk failed"],
+    )
+
+    analyzed, _ = analyze_clusters([editor_risk_failure_cluster])
+
+    assert analyzed[0].name == "编辑器配置与权限指引"
+    assert analyzed[0].solution_path == "ops_config"
+    assert analyzed[0].priority == "二级"
+
+
+def test_analyze_clusters_maps_english_creator_risk_failure_to_growth_ops() -> None:
+    creator_risk_failure_cluster = cluster(
+        keywords=["creator", "exposure", "risk", "failed"],
+        questions=["creator exposure risk failed"],
+    )
+
+    analyzed, _ = analyze_clusters([creator_risk_failure_cluster])
+
+    assert analyzed[0].name == "创作者成长诊断"
+    assert analyzed[0].solution_path == "ops_config"
+    assert analyzed[0].priority == "二级"
+
+
+def test_analyze_clusters_keeps_english_risk_report_failure_as_code() -> None:
+    risk_report_failure_cluster = cluster(
+        keywords=["risk", "report", "failed"],
+        questions=["risk report failed"],
+    )
+
+    analyzed, _ = analyze_clusters([risk_report_failure_cluster])
+
+    assert analyzed[0].name == "性能诊断与风险定位"
+    assert analyzed[0].solution_path == "code"
+    assert analyzed[0].priority == "一级"
+
+
 def test_analyze_clusters_limits_and_preserves_evidence_questions() -> None:
     questions = [f"代表问题 {index}" for index in range(1, 8)]
     evidence_cluster = cluster(

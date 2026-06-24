@@ -98,7 +98,10 @@ def _contains_any(text: str, needles: list[str]) -> bool:
 
 
 def _has_creator_growth_signal(text: str) -> bool:
-    return _contains_any(text, ["创作者", "没人玩", "曝光", "地图质量", "评分", "推荐"])
+    return _contains_any(
+        text,
+        ["创作者", "没人玩", "曝光", "地图质量", "评分", "推荐", "creator", "exposure"],
+    )
 
 
 def _has_editor_ops_signal(text: str) -> bool:
@@ -111,7 +114,7 @@ def _has_editor_ops_signal(text: str) -> bool:
 def _has_strong_technical_performance_signal(text: str) -> bool:
     direct_terms = ["性能", "卡顿", "检测报告", "性能检测", "performance"]
     failure_terms = ["error", "failed"]
-    failure_context_terms = ["performance", "report", "risk", "检测", "性能", "报告"]
+    failure_context_terms = ["performance", "report", "检测", "性能", "报告"]
     return _contains_any(text, direct_terms) or (
         _contains_any(text, failure_terms) and _contains_any(text, failure_context_terms)
     )
