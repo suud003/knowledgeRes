@@ -45,7 +45,29 @@ def _is_question_like(text: str) -> bool:
     return (
         text.endswith("?")
         or text.endswith("？")
-        or text.startswith(("how ", "how do ", "how can ", "should "))
+        or text.startswith(
+            (
+                "what ",
+                "why ",
+                "where ",
+                "when ",
+                "which ",
+                "who ",
+                "how ",
+                "can i ",
+                "can we ",
+                "could ",
+                "would ",
+                "is there ",
+                "do i ",
+                "does ",
+                "i want ",
+                "i need ",
+                "we want ",
+                "we need ",
+                "should ",
+            )
+        )
         or _has_any(text, ("can you analyze", "怎么", "如何", "为什么", "怎么办"))
     )
 
