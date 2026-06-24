@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from user_request_insight.models import ClusterSummary, Opportunity, ProcessedDataset
 
 
 DEFAULT_STORE_DIR = Path("data/raw/user_request_insight_workbench")
+_BATCH_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class InsightStore:
@@ -48,17 +50,20 @@ class InsightStore:
         for dataset_path in sorted(
             self.batches_dir.glob("*/dataset.json"), reverse=True
         ):
-            with dataset_path.open("r", encoding="utf-8") as handle:
-                payload = json.load(handle)
-            summaries.append(payload["batch"])
+            try:
+                with dataset_path.open("r", encoding="utf-8") as handle:
+                    payload = json.load(handle)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            batch = payload.get("batch")
+            if not isinstance(batch, dict):
+                continue
+            summaries.append(batch)
         return summaries
 
     @staticmethod
     def _validate_batch_id(batch_id: str) -> None:
-        if (
-            not batch_id
-            or ".." in batch_id
-            or "/" in batch_id
-            or "\\" in batch_id
-        ):
+        if batch_id in {".", ".."} or not _BATCH_ID_PATTERN.fullmatch(batch_id):
             raise ValueError(f"Invalid batch_id: {batch_id!r}")

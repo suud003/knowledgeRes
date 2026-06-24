@@ -70,6 +70,36 @@ def test_store_persists_clusters_and_opportunities(tmp_path) -> None:
     assert loaded["opportunities"][0]["solution_path"] == "ops_config"
 
 
+def test_store_round_trips_chinese_text(tmp_path) -> None:
+    store = InsightStore(tmp_path)
+    clusters = [
+        ClusterSummary(
+            cluster_id=1,
+            name="编辑器权限配置",
+            rows=3,
+            representative_questions=[{"question": "如何配置编辑器白名单？"}],
+            keywords=["编辑器", "白名单"],
+        )
+    ]
+    opportunities = [
+        Opportunity(
+            title="优化编辑器权限指引",
+            evidence_count=3,
+            solution_path="ops_config",
+            priority="二级",
+            description="用户需要更清晰的编辑器权限配置说明。",
+            evidence_questions=["如何配置编辑器白名单？"],
+        )
+    ]
+
+    store.save_dataset(dataset("week-cn"), clusters=clusters, opportunities=opportunities)
+
+    loaded = store.load_dataset("week-cn")
+    assert loaded["clusters"][0]["name"] == "编辑器权限配置"
+    assert loaded["clusters"][0]["representative_questions"][0]["question"] == "如何配置编辑器白名单？"
+    assert loaded["opportunities"][0]["description"] == "用户需要更清晰的编辑器权限配置说明。"
+
+
 def test_store_lists_multiple_batches_in_reverse_order(tmp_path) -> None:
     store = InsightStore(tmp_path)
 
@@ -80,7 +110,8 @@ def test_store_lists_multiple_batches_in_reverse_order(tmp_path) -> None:
 
 
 @pytest.mark.parametrize(
-    "batch_id", ["../escape", "nested/week-1", r"nested\week-1", ".."]
+    "batch_id",
+    ["..", "../bad", "bad/name", r"bad\name", ".", "D:escape", "a:b", ""],
 )
 def test_store_rejects_invalid_batch_ids_without_writing_outside_root(
     tmp_path, batch_id: str
@@ -92,3 +123,19 @@ def test_store_rejects_invalid_batch_ids_without_writing_outside_root(
 
     assert not (tmp_path / "escape").exists()
     assert not (tmp_path / "store" / "batches" / "nested").exists()
+    assert not (tmp_path / "store" / "batches" / "dataset.json").exists()
+
+
+def test_list_batches_skips_malformed_and_missing_batch_files(tmp_path) -> None:
+    store = InsightStore(tmp_path)
+    store.save_dataset(dataset("week-1"), clusters=[], opportunities=[])
+
+    malformed_dir = store.batch_dir("malformed")
+    malformed_dir.mkdir()
+    (malformed_dir / "dataset.json").write_text("{not json", encoding="utf-8")
+
+    missing_batch_dir = store.batch_dir("missing-batch")
+    missing_batch_dir.mkdir()
+    (missing_batch_dir / "dataset.json").write_text('{"clusters": []}', encoding="utf-8")
+
+    assert store.list_batches() == [dataset("week-1").batch.to_dict()]
