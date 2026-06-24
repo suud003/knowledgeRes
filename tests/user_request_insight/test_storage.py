@@ -58,6 +58,8 @@ def test_store_persists_clusters_and_opportunities(tmp_path) -> None:
             priority="second",
             description="Users need clearer editor access setup.",
             evidence_questions=["How do I configure editor access?"],
+            cluster_id=1,
+            cluster_name="Editor setup",
         )
     ]
 
@@ -68,6 +70,8 @@ def test_store_persists_clusters_and_opportunities(tmp_path) -> None:
     assert loaded["clusters"][0]["keywords"] == ["editor", "access"]
     assert loaded["opportunities"][0]["title"] == "Improve editor access guidance"
     assert loaded["opportunities"][0]["solution_path"] == "ops_config"
+    assert loaded["opportunities"][0]["cluster_id"] == 1
+    assert loaded["opportunities"][0]["cluster_name"] == "Editor setup"
 
 
 def test_store_round_trips_chinese_text(tmp_path) -> None:

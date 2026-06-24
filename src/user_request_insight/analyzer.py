@@ -81,6 +81,8 @@ def analyze_clusters(clusters: list[ClusterSummary]) -> tuple[list[ClusterSummar
                 priority=priority,
                 description=underlying_need,
                 evidence_questions=_evidence_questions(cluster),
+                cluster_id=enriched.cluster_id,
+                cluster_name=enriched.name,
             )
         )
 

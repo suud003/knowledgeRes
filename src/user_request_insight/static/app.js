@@ -263,9 +263,8 @@ function renderOpportunities() {
   const visibleClusterIds = new Set(
     state.filteredRequests.map((request) => request.problem_cluster_id).filter((value) => value !== null && value !== undefined),
   );
-  const clusters = state.dataset.clusters || [];
 
-  const opportunities = (state.dataset.opportunities || []).filter((opportunity, index) => {
+  const opportunities = (state.dataset.opportunities || []).filter((opportunity) => {
     if (!state.filteredRequests.length || !visibleClusterIds.size) {
       return false;
     }
@@ -276,45 +275,13 @@ function renderOpportunities() {
       return false;
     }
 
-    const relatedCluster = findOpportunityCluster(opportunity, clusters, index);
-    return relatedCluster ? visibleClusterIds.has(relatedCluster.cluster_id) : false;
+    return visibleClusterIds.has(opportunity.cluster_id);
   });
 
   elements.opportunityCountText.textContent = `${opportunities.length} 个机会`;
   elements.opportunitiesPool.innerHTML = opportunities.length
     ? opportunities.map(renderOpportunityCard).join("")
     : emptyState("当前筛选下没有匹配的功能机会。");
-}
-
-function findOpportunityCluster(opportunity, clusters, opportunityIndex) {
-  const evidenceQuestions = new Set((opportunity.evidence_questions || []).map((question) => String(question)));
-  const exactMatch = clusters.find((cluster) => {
-    if (cluster.underlying_need && cluster.underlying_need === opportunity.description) {
-      return true;
-    }
-    if (cluster.name && String(opportunity.title || "").includes(cluster.name)) {
-      return true;
-    }
-    return (cluster.representative_questions || []).some((representative) => {
-      const question = representative.question || representative.content;
-      return question !== undefined && evidenceQuestions.has(String(question));
-    });
-  });
-  if (exactMatch) {
-    return exactMatch;
-  }
-
-  // API v1 opportunities do not carry cluster_id. The analyzer emits one opportunity
-  // per cluster in cluster order, so index plus solution/priority is the stable fallback.
-  const fallback = clusters[opportunityIndex];
-  if (
-    fallback
-    && fallback.solution_path === opportunity.solution_path
-    && fallback.priority === opportunity.priority
-  ) {
-    return fallback;
-  }
-  return null;
 }
 
 function renderOpportunityCard(opportunity) {

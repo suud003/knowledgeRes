@@ -68,6 +68,8 @@ class Opportunity:
     priority: str
     description: str
     evidence_questions: list[str]
+    cluster_id: int | None = None
+    cluster_name: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)

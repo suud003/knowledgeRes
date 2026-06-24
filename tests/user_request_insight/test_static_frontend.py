@@ -89,6 +89,8 @@ def test_opportunity_rendering_uses_current_filtered_request_set() -> None:
     assert "state.filteredRequests" in render_opportunities
     assert "problem_cluster_id" in render_opportunities
     assert "visibleClusterIds" in render_opportunities
+    assert "opportunity.cluster_id" in render_opportunities
+    assert "underlying_need === opportunity.description" not in js
 
 
 def test_css_contains_responsive_media_query() -> None:

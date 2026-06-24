@@ -48,6 +48,10 @@ def test_analyze_clusters_adds_need_and_opportunities() -> None:
     assert opportunities[0].title == "性能诊断与风险定位助手"
     assert "性能" in opportunities[0].title
     assert opportunities[0].evidence_count == 12
+    assert opportunities[0].cluster_id == analyzed[0].cluster_id
+    assert opportunities[0].cluster_name == analyzed[0].name
+    assert opportunities[1].cluster_id == analyzed[1].cluster_id
+    assert opportunities[1].cluster_name == analyzed[1].name
 
 
 def test_analyze_clusters_covers_generation_creator_and_default_categories() -> None:

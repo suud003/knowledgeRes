@@ -110,6 +110,8 @@ def test_upload_and_fetch_dataset(tmp_path) -> None:
     assert payload["batch"]["real_rows"] == 1
     assert payload["clusters"]
     assert payload["opportunities"]
+    assert payload["opportunities"][0]["cluster_id"] == payload["clusters"][0]["cluster_id"]
+    assert payload["opportunities"][0]["cluster_name"] == payload["clusters"][0]["name"]
 
     batches = client.get("/api/batches")
     assert batches.status_code == 200
@@ -119,6 +121,8 @@ def test_upload_and_fetch_dataset(tmp_path) -> None:
     assert saved.status_code == 200
     assert saved.json()["batch"]["batch_id"] == "week-1"
     assert saved.json()["requests"][0]["content"] == "如何用可视化编程分发装备？"
+    assert saved.json()["opportunities"][0]["cluster_id"] == saved.json()["clusters"][0]["cluster_id"]
+    assert saved.json()["opportunities"][0]["cluster_name"] == saved.json()["clusters"][0]["name"]
 
 
 def test_missing_batch_returns_404(tmp_path) -> None:
