@@ -1,0 +1,42 @@
+from user_request_insight.filters import (
+    classify_filter_reason,
+    is_real_user_request,
+    normalize_text,
+)
+
+
+def test_normalizes_text() -> None:
+    assert normalize_text("  Hello   WORLD  ") == "hello world"
+    assert normalize_text(None) == ""
+
+
+def test_filters_empty_and_low_information_inputs() -> None:
+    assert classify_filter_reason("") == "empty"
+    assert classify_filter_reason("hi") == "low_information"
+    assert classify_filter_reason("yes") == "low_information"
+    assert classify_filter_reason("1") == "low_information"
+    assert classify_filter_reason("帮我") == "low_information"
+    assert not is_real_user_request("help me")
+
+
+def test_filters_image_and_video_system_templates() -> None:
+    assert (
+        classify_filter_reason(
+            "please extract the main content of this image and generate a combined object for me."
+        )
+        == "system_template"
+    )
+    assert (
+        classify_filter_reason(
+            "help me extract an emote from the video and generate a character animation."
+        )
+        == "system_template"
+    )
+    assert classify_filter_reason("请提取这张图片的主体内容并生成组合物") == "system_template"
+    assert classify_filter_reason("帮我从视频里提取一个动作并生成角色动画") == "system_template"
+
+
+def test_keeps_real_questions() -> None:
+    assert is_real_user_request("How do creators use visual programming to distribute equipment?")
+    assert is_real_user_request("为什么试玩一分钟后检测报告显示有风险？")
+    assert classify_filter_reason("我想做一个闯关玩法，怎么让怪物按路线巡逻？") is None
