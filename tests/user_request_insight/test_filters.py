@@ -7,6 +7,7 @@ from user_request_insight.filters import (
 
 def test_normalizes_text() -> None:
     assert normalize_text("  Hello   WORLD  ") == "hello world"
+    assert normalize_text("\nHello\t\tWORLD\n") == "hello world"
     assert normalize_text(None) == ""
 
 
@@ -40,3 +41,12 @@ def test_keeps_real_questions() -> None:
     assert is_real_user_request("How do creators use visual programming to distribute equipment?")
     assert is_real_user_request("为什么试玩一分钟后检测报告显示有风险？")
     assert classify_filter_reason("我想做一个闯关玩法，怎么让怪物按路线巡逻？") is None
+
+
+def test_keeps_real_questions_that_mention_template_terms() -> None:
+    assert is_real_user_request("How do I make character animation smoother in my UGC level?")
+    assert is_real_user_request(
+        "Can the model identify the main content of the image and explain it to me?"
+    )
+    assert is_real_user_request("视频里的动作不流畅，怎么优化角色动画？")
+    assert is_real_user_request("图片主体内容识别失败怎么办？")

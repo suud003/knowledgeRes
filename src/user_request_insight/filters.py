@@ -32,18 +32,41 @@ _LOW_INFORMATION_EXACT = {
     "谢谢",
 }
 
-_SYSTEM_TEMPLATE_PHRASES = (
-    "extract the main content",
-    "combined object",
-    "extract an emote",
-    "character animation",
-    "from the video",
-    "请提取这张图片",
-    "主体内容",
-    "生成组合物",
-    "从视频里提取",
-    "生成角色动画",
-)
+def _has_any(text: str, terms: tuple[str, ...]) -> bool:
+    return any(term in text for term in terms)
+
+
+def _is_system_template(text: str) -> bool:
+    english_image_template = (
+        "please extract" in text
+        and "main content" in text
+        and _has_any(text, ("this image", "image"))
+        and _has_any(text, ("combined object", "generate"))
+    )
+    english_video_template = (
+        "extract" in text
+        and _has_any(text, ("emote", "action"))
+        and "video" in text
+        and "character animation" in text
+    )
+    chinese_image_template = (
+        "提取" in text
+        and "图片" in text
+        and "主体内容" in text
+        and _has_any(text, ("组合物", "生成"))
+    )
+    chinese_video_template = (
+        "视频" in text
+        and "提取" in text
+        and _has_any(text, ("动作", "表情"))
+        and _has_any(text, ("角色动画", "动画"))
+    )
+    return (
+        english_image_template
+        or english_video_template
+        or chinese_image_template
+        or chinese_video_template
+    )
 
 
 def normalize_text(value: object) -> str:
@@ -60,7 +83,7 @@ def classify_filter_reason(content: object) -> str | None:
         return "empty"
     if text in _LOW_INFORMATION_EXACT:
         return "low_information"
-    if any(phrase in text for phrase in _SYSTEM_TEMPLATE_PHRASES):
+    if _is_system_template(text):
         return "system_template"
     return None
 
