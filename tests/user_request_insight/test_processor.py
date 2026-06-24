@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import csv
+
+import pytest
+
+from user_request_insight.processor import ProcessingError, intent_leaf, process_csv
+
+
+REQUIRED_ROW = {
+    "dt": "2026-06-01",
+    "dteventtime": "2026-06-01 10:00:00",
+    "uid": "u1",
+    "vopenid": "v1",
+    "competency_tag_v2": "wow",
+    "locallang": "zh",
+    "sceneid": "scene",
+    "chatsubscene": "chat",
+    "intent": r'["intent", "qa"]',
+    "content": "如何用可视化编程分发装备？",
+}
+
+
+def _write_csv(path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(REQUIRED_ROW))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def test_process_csv_filters_and_derives_request_records(tmp_path) -> None:
+    csv_path = tmp_path / "requests.csv"
+    _write_csv(
+        csv_path,
+        [
+            REQUIRED_ROW,
+            {
+                **REQUIRED_ROW,
+                "dt": "2026-06-02",
+                "content": "hi",
+            },
+            {
+                **REQUIRED_ROW,
+                "dt": "2026-06-03",
+                "intent": r'["modgen"]',
+                "content": "Generate a water well by combining objects.",
+            },
+        ],
+    )
+
+    dataset = process_csv(csv_path, batch_id="week-1")
+
+    assert dataset.batch.batch_id == "week-1"
+    assert dataset.batch.raw_rows == 3
+    assert dataset.batch.real_rows == 2
+    assert dataset.batch.filtered_rows == 1
+    assert dataset.requests[0].intent_leaf == "qa"
+    assert dataset.requests[0].solution_path == "model"
+    assert dataset.requests[1].intent_leaf == "modgen"
+    assert dataset.filtered_counts == {"low_information": 1}
+
+
+def test_process_csv_requires_expected_columns(tmp_path) -> None:
+    csv_path = tmp_path / "missing.csv"
+    with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["content"])
+        writer.writeheader()
+        writer.writerow({"content": "如何用可视化编程分发装备？"})
+
+    with pytest.raises(ProcessingError, match="Missing required columns.*dt"):
+        process_csv(csv_path, batch_id="week-1")
+
+
+def test_intent_leaf_combines_non_root_parts() -> None:
+    assert intent_leaf(r'["intent", "modgen", "qa"]') == "modgen+qa"
