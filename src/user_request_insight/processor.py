@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections import Counter
 from pathlib import Path
+from typing import TypedDict
 
 import pandas as pd
 
@@ -28,6 +29,21 @@ REQUIRED_COLUMNS = [
 
 class ProcessingError(ValueError):
     """Raised when uploaded request data cannot be processed."""
+
+
+class _PendingRecord(TypedDict):
+    row_id: int
+    content: str
+    content_norm: str
+    competency_tag_v2: str
+    locallang: str
+    sceneid: str
+    chatsubscene: str
+    intent_leaf: str
+    product_category: str
+    tendency_cluster: str
+    user_need_theme: str
+    solution_path: SolutionPath
 
 
 def _is_emptyish(raw: object) -> bool:
@@ -70,7 +86,7 @@ def parse_intent(raw: object) -> list[str]:
 
 
 def intent_leaf(raw: object) -> str:
-    """Return a deterministic leaf label for a raw intent value."""
+    """Return a deterministic multi-tag leaf key for a raw intent value."""
     parts = parse_intent(raw)
     if parts == [r"\N"]:
         return r"\N"
@@ -100,6 +116,28 @@ def product_category(intent: str, text: str) -> str:
         return "素材搜索/推荐"
     if _has_any(combined, ("animation", "action", "emote", "动作", "动画", "角色")):
         return "动作提取/角色动画"
+    if _has_any(
+        combined,
+        (
+            "editor",
+            "rule",
+            "config",
+            "setting",
+            "permission",
+            "editor_rules",
+            "编辑器",
+            "规则",
+            "配置",
+            "设置",
+            "检测报告",
+            "风险",
+            "试玩",
+            "发布",
+            "权限",
+            "白名单",
+        ),
+    ):
+        return "编辑器操作/规则咨询"
     if _has_any(combined, ("visual programming", "可视化编程", "编辑器", "规则", "装备")):
         return "知识问答/规则查询"
     if intent == "qa" or _has_any(combined, ("how", "what", "why", "如何", "怎么", "为什么")):
@@ -144,7 +182,7 @@ def process_csv(path: Path, batch_id: str) -> ProcessedDataset:
     df = pd.read_csv(path, encoding="utf-8-sig")
     validate_columns(df)
 
-    records: list[RequestRecord] = []
+    pending_records: list[_PendingRecord] = []
     filtered_counts: Counter[str] = Counter()
 
     for row_id, row in df.iterrows():
@@ -159,25 +197,33 @@ def process_csv(path: Path, batch_id: str) -> ProcessedDataset:
         category = product_category(leaf, content_norm)
         cluster = tendency_cluster(leaf, content_norm)
         path_value = solution_path_for(category, cluster)
-        real_index = len(records) + 1
 
-        records.append(
-            RequestRecord(
-                row_id=int(row_id),
-                content=content,
-                content_norm=content_norm,
-                competency_tag_v2=_stringify(row["competency_tag_v2"]),
-                locallang=_stringify(row["locallang"]),
-                sceneid=_stringify(row["sceneid"]),
-                chatsubscene=_stringify(row["chatsubscene"]),
-                intent_leaf=leaf,
-                product_category=category,
-                tendency_cluster=cluster,
-                user_need_theme=cluster,
-                solution_path=path_value,
-                priority=priority_for(real_index, path_value),
-            )
+        # V1 keeps row_id as the analysis DTO provenance; storage/API can add richer source fields.
+        pending_records.append(
+            {
+                "row_id": int(row_id),
+                "content": content,
+                "content_norm": content_norm,
+                "competency_tag_v2": _stringify(row["competency_tag_v2"]),
+                "locallang": _stringify(row["locallang"]),
+                "sceneid": _stringify(row["sceneid"]),
+                "chatsubscene": _stringify(row["chatsubscene"]),
+                "intent_leaf": leaf,
+                "product_category": category,
+                "tendency_cluster": cluster,
+                "user_need_theme": cluster,
+                "solution_path": path_value,
+            }
         )
+
+    real_count_hint = len(pending_records)
+    records = [
+        _request_record_from_pending(
+            pending_record,
+            priority_for(real_count_hint, pending_record["solution_path"]),
+        )
+        for pending_record in pending_records
+    ]
 
     date_values = df["dt"].dropna().astype(str)
     batch = BatchSummary(
@@ -192,6 +238,24 @@ def process_csv(path: Path, batch_id: str) -> ProcessedDataset:
         batch=batch,
         requests=records,
         filtered_counts=dict(filtered_counts),
+    )
+
+
+def _request_record_from_pending(pending_record: _PendingRecord, priority: str) -> RequestRecord:
+    return RequestRecord(
+        row_id=pending_record["row_id"],
+        content=pending_record["content"],
+        content_norm=pending_record["content_norm"],
+        competency_tag_v2=pending_record["competency_tag_v2"],
+        locallang=pending_record["locallang"],
+        sceneid=pending_record["sceneid"],
+        chatsubscene=pending_record["chatsubscene"],
+        intent_leaf=pending_record["intent_leaf"],
+        product_category=pending_record["product_category"],
+        tendency_cluster=pending_record["tendency_cluster"],
+        user_need_theme=pending_record["user_need_theme"],
+        solution_path=pending_record["solution_path"],
+        priority=priority,
     )
 
 

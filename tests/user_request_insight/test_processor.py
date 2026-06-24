@@ -5,7 +5,12 @@ import csv
 import pytest
 
 from user_request_insight.models import ClusterSummary
-from user_request_insight.processor import ProcessingError, intent_leaf, priority_for, process_csv
+from user_request_insight.processor import (
+    ProcessingError,
+    intent_leaf,
+    priority_for,
+    process_csv,
+)
 
 
 REQUIRED_ROW = {
@@ -62,6 +67,77 @@ def test_process_csv_filters_and_derives_request_records(tmp_path) -> None:
     assert dataset.filtered_counts == {"low_information": 1}
 
 
+def test_process_csv_maps_editor_risk_questions_to_ops_config(tmp_path) -> None:
+    csv_path = tmp_path / "ops-config.csv"
+    _write_csv(
+        csv_path,
+        [
+            {
+                **REQUIRED_ROW,
+                "intent": r'["intent", "qa", "editor_rules"]',
+                "content": "为什么试玩一分钟后检测报告显示有风险？",
+            }
+        ],
+    )
+
+    dataset = process_csv(csv_path, batch_id="week-ops")
+
+    assert dataset.requests[0].product_category == "编辑器操作/规则咨询"
+    assert dataset.requests[0].solution_path == "ops_config"
+    assert dataset.requests[0].priority == "三级"
+
+
+def test_process_csv_uses_batch_real_count_for_priority_hint(tmp_path) -> None:
+    csv_path = tmp_path / "high-volume-ops-config.csv"
+    rows = [
+        {
+            **REQUIRED_ROW,
+            "uid": f"u{index}",
+            "intent": r'["intent", "qa", "editor_rules"]',
+            "content": f"为什么试玩一分钟后检测报告显示有风险？ {index}",
+        }
+        for index in range(1000)
+    ]
+    _write_csv(csv_path, rows)
+
+    dataset = process_csv(csv_path, batch_id="week-high-volume")
+
+    assert dataset.batch.real_rows == 1000
+    assert dataset.requests[0].priority == "一级"
+    assert dataset.requests[-1].priority == "一级"
+
+
+def test_process_csv_keeps_same_path_priority_independent_of_row_order(tmp_path) -> None:
+    csv_path = tmp_path / "mixed-order.csv"
+    _write_csv(
+        csv_path,
+        [
+            {
+                **REQUIRED_ROW,
+                "intent": r'["modgen"]',
+                "content": "Generate a water well by combining objects.",
+            },
+            {
+                **REQUIRED_ROW,
+                "intent": r'["intent", "qa", "editor_rules"]',
+                "content": "为什么试玩一分钟后检测报告显示有风险？",
+            },
+            REQUIRED_ROW,
+        ],
+    )
+
+    dataset = process_csv(csv_path, batch_id="week-mixed")
+
+    model_priorities = [
+        request.priority for request in dataset.requests if request.solution_path == "model"
+    ]
+    ops_config_priorities = [
+        request.priority for request in dataset.requests if request.solution_path == "ops_config"
+    ]
+    assert model_priorities == ["二级", "二级"]
+    assert ops_config_priorities == ["三级"]
+
+
 def test_process_csv_requires_expected_columns(tmp_path) -> None:
     csv_path = tmp_path / "missing.csv"
     with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
@@ -75,6 +151,7 @@ def test_process_csv_requires_expected_columns(tmp_path) -> None:
 
 def test_intent_leaf_combines_non_root_parts() -> None:
     assert intent_leaf(r'["intent", "modgen", "qa"]') == "modgen+qa"
+    assert intent_leaf(r'["intent", "qa", "editor_rules"]') == "editor_rules+qa"
 
 
 def test_priority_for_uses_plan_thresholds() -> None:
