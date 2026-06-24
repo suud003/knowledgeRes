@@ -4,6 +4,7 @@ import csv
 
 import pytest
 
+from user_request_insight.models import ClusterSummary
 from user_request_insight.processor import ProcessingError, intent_leaf, process_csv
 
 
@@ -73,3 +74,23 @@ def test_process_csv_requires_expected_columns(tmp_path) -> None:
 
 def test_intent_leaf_combines_non_root_parts() -> None:
     assert intent_leaf(r'["intent", "modgen", "qa"]') == "modgen+qa"
+
+
+def test_cluster_summary_defaults_serialize() -> None:
+    summary = ClusterSummary(
+        cluster_id=1,
+        name="x",
+        rows=2,
+        representative_questions=[{"content": "q"}],
+    )
+
+    assert summary.to_dict() == {
+        "cluster_id": 1,
+        "name": "x",
+        "rows": 2,
+        "representative_questions": [{"content": "q"}],
+        "keywords": [],
+        "underlying_need": "",
+        "solution_path": "model",
+        "priority": "三级",
+    }

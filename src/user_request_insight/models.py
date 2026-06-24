@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 
@@ -50,11 +50,11 @@ class ClusterSummary:
     cluster_id: int
     name: str
     rows: int
-    representative_questions: list[str]
-    keywords: list[str]
-    underlying_need: str
-    solution_path: SolutionPath
-    priority: str
+    representative_questions: list[dict[str, object]]
+    keywords: list[str] = field(default_factory=list)
+    underlying_need: str = ""
+    solution_path: SolutionPath = "model"
+    priority: str = "三级"
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
