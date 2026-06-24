@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 
+import anyio
 import pytest
 import starlette.formparsers
 from fastapi.testclient import TestClient
@@ -42,6 +44,52 @@ def _csv_bytes(tmp_path, rows: list[dict[str, str]]) -> bytes:
     csv_path = tmp_path / "requests.csv"
     _write_csv(csv_path, rows)
     return csv_path.read_bytes()
+
+
+def _post_upload_asgi(
+    tmp_path, headers: list[tuple[bytes, bytes]]
+) -> tuple[int, dict[str, str]]:
+    app = create_app(InsightStore(tmp_path / "store"))
+    messages = []
+    body = b"--x\r\n"
+
+    async def receive():
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    async def send(message):
+        messages.append(message)
+
+    async def run_app():
+        await app(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "http",
+                "path": "/api/upload",
+                "raw_path": b"/api/upload",
+                "query_string": b"",
+                "headers": headers,
+                "client": ("testclient", 50000),
+                "server": ("testserver", 80),
+            },
+            receive,
+            send,
+        )
+
+    anyio.run(run_app)
+    status = next(
+        message["status"]
+        for message in messages
+        if message["type"] == "http.response.start"
+    )
+    response_body = b"".join(
+        message.get("body", b"")
+        for message in messages
+        if message["type"] == "http.response.body"
+    )
+    return status, json.loads(response_body.decode("utf-8"))
 
 
 def test_upload_and_fetch_dataset(tmp_path) -> None:
@@ -169,6 +217,52 @@ def test_upload_rejects_oversized_content_length_before_multipart_spooling(
     assert response.status_code == 413
     assert response.json()["detail"] == "Upload too large"
     assert client.get("/api/datasets/week-content-length").status_code == 404
+
+
+def test_upload_requires_content_length_before_multipart_spooling(
+    tmp_path, monkeypatch
+) -> None:
+    def fail_if_multipart_spools_file(*args, **kwargs):
+        raise AssertionError("multipart parser should not spool file")
+
+    monkeypatch.setattr(
+        starlette.formparsers,
+        "SpooledTemporaryFile",
+        fail_if_multipart_spools_file,
+    )
+
+    status, payload = _post_upload_asgi(
+        tmp_path,
+        headers=[(b"content-type", b"multipart/form-data; boundary=x")],
+    )
+
+    assert status == 411
+    assert payload["detail"] == "Content-Length required"
+
+
+@pytest.mark.parametrize("content_length", [b"not-an-int", b"-1"])
+def test_upload_rejects_invalid_content_length_before_multipart_spooling(
+    tmp_path, monkeypatch, content_length: bytes
+) -> None:
+    def fail_if_multipart_spools_file(*args, **kwargs):
+        raise AssertionError("multipart parser should not spool file")
+
+    monkeypatch.setattr(
+        starlette.formparsers,
+        "SpooledTemporaryFile",
+        fail_if_multipart_spools_file,
+    )
+
+    status, payload = _post_upload_asgi(
+        tmp_path,
+        headers=[
+            (b"content-type", b"multipart/form-data; boundary=x"),
+            (b"content-length", content_length),
+        ],
+    )
+
+    assert status == 400
+    assert payload["detail"] == "Invalid Content-Length"
 
 
 def test_upload_allows_multipart_overhead_when_file_is_within_limit(

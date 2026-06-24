@@ -23,14 +23,19 @@ MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + MAX_MULTIPART_OVERHEAD_BYTES
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 
-def _content_length_exceeds_limit(request: Request) -> bool:
+def _upload_content_length_error(request: Request) -> tuple[int, str] | None:
     content_length = request.headers.get("content-length")
     if content_length is None:
-        return False
+        return 411, "Content-Length required"
     try:
-        return int(content_length) > MAX_REQUEST_BYTES
+        value = int(content_length)
     except ValueError:
-        return False
+        return 400, "Invalid Content-Length"
+    if value < 0:
+        return 400, "Invalid Content-Length"
+    if value > MAX_REQUEST_BYTES:
+        return 413, "Upload too large"
+    return None
 
 
 def _copy_upload_to_path(file: UploadFile, path: Path) -> None:
@@ -50,11 +55,11 @@ def create_app(store: InsightStore | None = None) -> FastAPI:
 
     @api.middleware("http")
     async def reject_oversized_uploads(request: Request, call_next):
-        if request.url.path == "/api/upload" and _content_length_exceeds_limit(request):
-            return JSONResponse(
-                {"detail": "Upload too large"},
-                status_code=413,
-            )
+        if request.url.path == "/api/upload":
+            upload_error = _upload_content_length_error(request)
+            if upload_error is not None:
+                status_code, detail = upload_error
+                return JSONResponse({"detail": detail}, status_code=status_code)
         return await call_next(request)
 
     if STATIC_DIR.exists():
