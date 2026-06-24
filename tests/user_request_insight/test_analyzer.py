@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+from user_request_insight.analyzer import analyze_clusters
+from user_request_insight.models import ClusterSummary
+
+
+def cluster(
+    *,
+    name: str = "问题簇 1",
+    keywords: list[str] | None = None,
+    questions: list[str] | None = None,
+    rows: int | None = None,
+) -> ClusterSummary:
+    question_values = questions or ["如何定位性能检测报告里的风险原因？"]
+    return ClusterSummary(
+        cluster_id=1,
+        name=name,
+        rows=rows if rows is not None else len(question_values),
+        representative_questions=[
+            {"question": question, "count": index + 1}
+            for index, question in enumerate(question_values)
+        ],
+        keywords=keywords or [],
+    )
+
+
+def test_analyze_clusters_adds_need_and_opportunities() -> None:
+    performance_cluster = cluster(
+        keywords=["性能", "风险"],
+        questions=["为什么试玩一分钟后检测报告显示有风险？"],
+        rows=12,
+    )
+    visual_programming_cluster = cluster(
+        keywords=["装备", "数组"],
+        questions=["如何用可视化编程和数组分发装备？"],
+        rows=8,
+    )
+
+    analyzed, opportunities = analyze_clusters(
+        [performance_cluster, visual_programming_cluster]
+    )
+
+    assert all(item.underlying_need for item in analyzed)
+    assert analyzed[0].solution_path == "code"
+    assert analyzed[0].priority == "一级"
+    assert analyzed[1].name == "可视化编程蓝图"
+    assert len(opportunities) == 2
+    assert opportunities[0].title == "性能诊断与风险定位助手"
+    assert "性能" in opportunities[0].title
+    assert opportunities[0].evidence_count == 12
+
+
+def test_analyze_clusters_covers_generation_creator_and_default_categories() -> None:
+    generation_cluster = cluster(
+        keywords=["生成", "素材", "asset"],
+        questions=["帮我生成可编辑素材资产"],
+    )
+    creator_cluster = cluster(
+        keywords=["创作者", "没人玩", "评分"],
+        questions=["为什么我的地图没人玩，推荐曝光很少？"],
+    )
+    unknown_cluster = cluster(
+        keywords=["规则"],
+        questions=["这个功能是什么意思？"],
+    )
+
+    analyzed, _ = analyze_clusters([generation_cluster, creator_cluster, unknown_cluster])
+
+    assert analyzed[0].name == "可编辑资产生成"
+    assert analyzed[0].solution_path == "product_feature"
+    assert analyzed[0].priority == "二级"
+    assert analyzed[1].name == "创作者成长诊断"
+    assert analyzed[1].solution_path == "ops_config"
+    assert analyzed[1].priority == "二级"
+    assert analyzed[2].name == "通用问题理解"
+    assert analyzed[2].solution_path == "model"
+    assert analyzed[2].priority == "三级"
+
+
+def test_analyze_clusters_limits_and_preserves_evidence_questions() -> None:
+    questions = [f"代表问题 {index}" for index in range(1, 8)]
+    evidence_cluster = cluster(
+        keywords=["检测"],
+        questions=questions,
+        rows=20,
+    )
+
+    _, opportunities = analyze_clusters([evidence_cluster])
+
+    assert opportunities[0].evidence_questions == questions[:5]
+    assert len(opportunities[0].evidence_questions) == 5
+
+
+def test_analyze_clusters_does_not_mutate_original_clusters() -> None:
+    original = cluster(
+        name="原始问题簇",
+        keywords=["performance"],
+        questions=["performance risk diagnosis"],
+    )
+
+    analyzed, _ = analyze_clusters([original])
+
+    assert analyzed[0] is not original
+    assert analyzed[0].name == "性能诊断与风险定位"
+    assert original.name == "原始问题簇"
+    assert original.underlying_need == ""
+    assert original.solution_path == "model"
+    assert original.priority == "三级"
