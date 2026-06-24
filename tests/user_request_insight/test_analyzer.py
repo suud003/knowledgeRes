@@ -116,6 +116,45 @@ def test_analyze_clusters_keeps_true_performance_diagnostic_as_code() -> None:
     assert analyzed[0].priority == "一级"
 
 
+def test_analyze_clusters_maps_creator_mixed_risk_to_growth_ops() -> None:
+    mixed_creator_cluster = cluster(
+        keywords=["创作者", "曝光", "风险", "诊断"],
+        questions=["创作者曝光风险诊断"],
+    )
+
+    analyzed, _ = analyze_clusters([mixed_creator_cluster])
+
+    assert analyzed[0].name == "创作者成长诊断"
+    assert analyzed[0].solution_path == "ops_config"
+    assert analyzed[0].priority == "二级"
+
+
+def test_analyze_clusters_maps_editor_mixed_risk_to_ops_config() -> None:
+    mixed_editor_cluster = cluster(
+        keywords=["编辑器", "权限", "风险"],
+        questions=["编辑器权限风险怎么处理"],
+    )
+
+    analyzed, _ = analyze_clusters([mixed_editor_cluster])
+
+    assert analyzed[0].name == "编辑器配置与权限指引"
+    assert analyzed[0].solution_path == "ops_config"
+    assert analyzed[0].priority == "二级"
+
+
+def test_analyze_clusters_keeps_strong_performance_report_as_code() -> None:
+    strong_performance_cluster = cluster(
+        keywords=["性能检测", "检测报告", "风险"],
+        questions=["性能检测报告显示有风险"],
+    )
+
+    analyzed, _ = analyze_clusters([strong_performance_cluster])
+
+    assert analyzed[0].name == "性能诊断与风险定位"
+    assert analyzed[0].solution_path == "code"
+    assert analyzed[0].priority == "一级"
+
+
 def test_analyze_clusters_limits_and_preserves_evidence_questions() -> None:
     questions = [f"代表问题 {index}" for index in range(1, 8)]
     evidence_cluster = cluster(

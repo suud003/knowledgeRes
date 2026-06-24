@@ -11,7 +11,7 @@ def infer_cluster(cluster: ClusterSummary) -> tuple[str, str, SolutionPath, str]
     """Infer a readable cluster card from keywords and representative questions."""
     text = _cluster_signal_text(cluster)
 
-    if _is_performance_risk_signal(text):
+    if _has_strong_technical_performance_signal(text):
         return (
             "性能诊断与风险定位",
             "用户想快速定位性能、检测或风险问题的成因，并获得可以直接执行的修复建议。",
@@ -27,7 +27,7 @@ def infer_cluster(cluster: ClusterSummary) -> tuple[str, str, SolutionPath, str]
             "一级",
         )
 
-    if _contains_any(text, ["创作者", "没人玩", "曝光", "地图质量", "评分", "推荐"]):
+    if _has_creator_growth_signal(text):
         return (
             "创作者成长诊断",
             "用户想理解地图没人玩或评分曝光不佳的原因，并获得可操作的成长和运营改进路径。",
@@ -43,7 +43,7 @@ def infer_cluster(cluster: ClusterSummary) -> tuple[str, str, SolutionPath, str]
             "二级",
         )
 
-    if _contains_any(text, ["编辑器", "权限", "白名单", "配置", "发布权限", "whitelist", "permission"]):
+    if _has_editor_ops_signal(text):
         return (
             "编辑器配置与权限指引",
             "用户需要明确编辑器配置、权限或白名单规则，并获得可直接照做的操作指引。",
@@ -97,8 +97,22 @@ def _contains_any(text: str, needles: list[str]) -> bool:
     return any(needle.lower() in text for needle in needles)
 
 
-def _is_performance_risk_signal(text: str) -> bool:
-    return _contains_any(text, ["性能", "检测", "风险", "卡顿", "performance", "risk"])
+def _has_creator_growth_signal(text: str) -> bool:
+    return _contains_any(text, ["创作者", "没人玩", "曝光", "地图质量", "评分", "推荐"])
+
+
+def _has_editor_ops_signal(text: str) -> bool:
+    return _contains_any(
+        text,
+        ["编辑器", "权限", "白名单", "配置", "设置", "发布", "whitelist", "permission"],
+    )
+
+
+def _has_strong_technical_performance_signal(text: str) -> bool:
+    return _contains_any(
+        text,
+        ["性能", "卡顿", "检测报告", "性能检测", "performance", "error", "failed"],
+    )
 
 
 def _evidence_questions(cluster: ClusterSummary, limit: int = 5) -> list[str]:
