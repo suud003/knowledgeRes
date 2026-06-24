@@ -11,6 +11,14 @@ from user_request_insight.models import ClusterSummary, Opportunity, ProcessedDa
 
 DEFAULT_STORE_DIR = Path("data/raw/user_request_insight_workbench")
 _BATCH_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_WINDOWS_RESERVED_DEVICE_NAMES = {
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    *(f"COM{index}" for index in range(1, 10)),
+    *(f"LPT{index}" for index in range(1, 10)),
+}
 
 
 class InsightStore:
@@ -72,6 +80,7 @@ class InsightStore:
             batch_id in {".", ".."}
             or batch_id.endswith(".")
             or not _BATCH_ID_PATTERN.fullmatch(batch_id)
+            or batch_id.split(".", 1)[0].upper() in _WINDOWS_RESERVED_DEVICE_NAMES
         ):
             raise ValueError(f"Invalid batch_id: {batch_id!r}")
 

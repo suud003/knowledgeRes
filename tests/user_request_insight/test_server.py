@@ -165,6 +165,22 @@ def test_invalid_batch_id_upload_returns_400_without_writing_outside_store(tmp_p
     assert not (tmp_path / "store" / "batches" / "escape").exists()
 
 
+def test_upload_rejects_windows_reserved_batch_id_with_400(tmp_path) -> None:
+    csv_path = tmp_path / "requests.csv"
+    _write_csv(csv_path, [REQUIRED_ROW])
+    client = _client(tmp_path)
+
+    with csv_path.open("rb") as handle:
+        response = client.post(
+            "/api/upload",
+            data={"batch_id": "NUL"},
+            files={"file": ("requests.csv", handle, "text/csv")},
+        )
+
+    assert response.status_code == 400
+    assert "Invalid batch_id" in response.json()["detail"]
+
+
 def test_upload_rejects_cluster_count_below_one_without_creating_dataset(tmp_path) -> None:
     csv_path = tmp_path / "requests.csv"
     _write_csv(csv_path, [REQUIRED_ROW])
