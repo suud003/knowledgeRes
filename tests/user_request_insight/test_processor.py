@@ -67,8 +67,8 @@ def test_process_csv_filters_and_derives_request_records(tmp_path) -> None:
     assert dataset.filtered_counts == {"low_information": 1}
 
 
-def test_process_csv_maps_editor_risk_questions_to_ops_config(tmp_path) -> None:
-    csv_path = tmp_path / "ops-config.csv"
+def test_process_csv_maps_diagnostic_risk_questions_to_code(tmp_path) -> None:
+    csv_path = tmp_path / "diagnostic-risk.csv"
     _write_csv(
         csv_path,
         [
@@ -82,9 +82,9 @@ def test_process_csv_maps_editor_risk_questions_to_ops_config(tmp_path) -> None:
 
     dataset = process_csv(csv_path, batch_id="week-ops")
 
-    assert dataset.requests[0].product_category == "编辑器操作/规则咨询"
-    assert dataset.requests[0].solution_path == "ops_config"
-    assert dataset.requests[0].priority == "三级"
+    assert dataset.requests[0].product_category == "检测诊断/风险报告"
+    assert dataset.requests[0].solution_path == "code"
+    assert dataset.requests[0].priority == "一级"
 
 
 def test_process_csv_prioritizes_editor_category_over_config_cluster(tmp_path) -> None:
@@ -140,7 +140,7 @@ def test_process_csv_keeps_same_path_priority_independent_of_row_order(tmp_path)
             {
                 **REQUIRED_ROW,
                 "intent": r'["intent", "qa", "editor_rules"]',
-                "content": "为什么试玩一分钟后检测报告显示有风险？",
+                "content": "编辑器里怎么配置发布权限？",
             },
             REQUIRED_ROW,
         ],

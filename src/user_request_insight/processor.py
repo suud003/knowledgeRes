@@ -118,6 +118,11 @@ def product_category(intent: str, text: str) -> str:
         return "动作提取/角色动画"
     if _has_any(
         combined,
+        ("risk", "report", "error", "failed", "检测报告", "风险", "试玩", "报错", "失败", "异常"),
+    ):
+        return "检测诊断/风险报告"
+    if _has_any(
+        combined,
         (
             "editor",
             "rule",
@@ -129,9 +134,6 @@ def product_category(intent: str, text: str) -> str:
             "规则",
             "配置",
             "设置",
-            "检测报告",
-            "风险",
-            "试玩",
             "发布",
             "权限",
             "白名单",
@@ -159,6 +161,8 @@ def tendency_cluster(intent: str, text: str) -> str:
 
 
 def solution_path_for(category: str, cluster: str) -> SolutionPath:
+    if category == "检测诊断/风险报告":
+        return "code"
     if category == "编辑器操作/规则咨询":
         return "ops_config"
     if cluster in {"可视化编程与装备配置", "组合物/道具资产生成"}:
