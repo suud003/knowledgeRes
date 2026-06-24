@@ -1,0 +1,126 @@
+"""Coarse TF-IDF clustering for user request questions."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import replace
+
+from sklearn.cluster import KMeans
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+from user_request_insight.models import ClusterSummary, RequestRecord
+
+
+def safe_cluster_count(row_count: int, requested: int) -> int:
+    if row_count <= 0:
+        return 0
+    if row_count == 1:
+        return 1
+    return max(1, min(requested, row_count))
+
+
+def cluster_questions(
+    records: list[RequestRecord], cluster_count: int = 12
+) -> tuple[list[RequestRecord], list[ClusterSummary]]:
+    if not records:
+        return [], []
+
+    count = safe_cluster_count(len(records), cluster_count)
+    texts = [_record_text(record) for record in records]
+
+    try:
+        vectorizer = TfidfVectorizer(max_features=2000, ngram_range=(1, 2), min_df=1)
+        matrix = vectorizer.fit_transform(texts)
+    except ValueError:
+        return _single_cluster(records)
+
+    model = KMeans(n_clusters=count, n_init=10, random_state=42)
+    labels = model.fit_predict(matrix)
+
+    label_to_cluster_id = {
+        label: index + 1 for index, label in enumerate(sorted(set(int(label) for label in labels)))
+    }
+    grouped: dict[int, list[RequestRecord]] = defaultdict(list)
+    clustered_records: list[RequestRecord] = []
+
+    for record, label in zip(records, labels, strict=True):
+        cluster_id = label_to_cluster_id[int(label)]
+        name = _cluster_name(cluster_id)
+        clustered = replace(
+            record,
+            problem_cluster_id=cluster_id,
+            problem_cluster_name=name,
+        )
+        clustered_records.append(clustered)
+        grouped[cluster_id].append(record)
+
+    feature_names = vectorizer.get_feature_names_out()
+    summaries = [
+        ClusterSummary(
+            cluster_id=cluster_id,
+            name=_cluster_name(cluster_id),
+            rows=len(cluster_records),
+            representative_questions=_representative_questions(cluster_records),
+            keywords=_top_keywords(matrix, labels, label_to_cluster_id, cluster_id, feature_names),
+        )
+        for cluster_id, cluster_records in sorted(grouped.items())
+    ]
+    return clustered_records, summaries
+
+
+def _single_cluster(records: list[RequestRecord]) -> tuple[list[RequestRecord], list[ClusterSummary]]:
+    cluster_id = 1
+    name = _cluster_name(cluster_id)
+    clustered_records = [
+        replace(record, problem_cluster_id=cluster_id, problem_cluster_name=name) for record in records
+    ]
+    return clustered_records, [
+        ClusterSummary(
+            cluster_id=cluster_id,
+            name=name,
+            rows=len(records),
+            representative_questions=_representative_questions(records),
+            keywords=[],
+        )
+    ]
+
+
+def _record_text(record: RequestRecord) -> str:
+    return (record.content_norm or record.content or "").strip()
+
+
+def _cluster_name(cluster_id: int) -> str:
+    return f"问题簇 {cluster_id}"
+
+
+def _representative_questions(records: list[RequestRecord], limit: int = 5) -> list[dict[str, object]]:
+    counts = Counter(record.content for record in records)
+    return [
+        {"question": question, "count": count}
+        for question, count in counts.most_common(limit)
+    ]
+
+
+def _top_keywords(
+    matrix,
+    labels,
+    label_to_cluster_id: dict[int, int],
+    cluster_id: int,
+    feature_names,
+    limit: int = 8,
+) -> list[str]:
+    row_indexes = [
+        index
+        for index, label in enumerate(labels)
+        if label_to_cluster_id[int(label)] == cluster_id
+    ]
+    if not row_indexes:
+        return []
+
+    weights = matrix[row_indexes].mean(axis=0).A1
+    ranked_indexes = weights.argsort()[::-1]
+    return [
+        str(feature_names[index])
+        for index in ranked_indexes
+        if weights[index] > 0
+    ][:limit]
