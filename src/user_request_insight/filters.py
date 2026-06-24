@@ -32,6 +32,30 @@ _LOW_INFORMATION_EXACT = {
     "谢谢",
 }
 
+_ENGLISH_QUESTION_REQUEST_PREFIXES = (
+    "what ",
+    "why ",
+    "where ",
+    "when ",
+    "which ",
+    "who ",
+    "how ",
+    "can i ",
+    "can we ",
+    "can you ",
+    "can you help ",
+    "could ",
+    "would ",
+    "is there ",
+    "do i ",
+    "does ",
+    "i want ",
+    "i need ",
+    "we want ",
+    "we need ",
+    "should ",
+)
+
 
 def _contains_all(text: str, phrases: tuple[str, ...]) -> bool:
     return all(phrase in text for phrase in phrases)
@@ -45,29 +69,7 @@ def _is_question_like(text: str) -> bool:
     return (
         text.endswith("?")
         or text.endswith("？")
-        or text.startswith(
-            (
-                "what ",
-                "why ",
-                "where ",
-                "when ",
-                "which ",
-                "who ",
-                "how ",
-                "can i ",
-                "can we ",
-                "could ",
-                "would ",
-                "is there ",
-                "do i ",
-                "does ",
-                "i want ",
-                "i need ",
-                "we want ",
-                "we need ",
-                "should ",
-            )
-        )
+        or text.startswith(_ENGLISH_QUESTION_REQUEST_PREFIXES)
         or _has_any(text, ("can you analyze", "怎么", "如何", "为什么", "怎么办"))
     )
 
