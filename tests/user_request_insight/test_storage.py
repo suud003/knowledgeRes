@@ -111,7 +111,18 @@ def test_store_lists_multiple_batches_in_reverse_order(tmp_path) -> None:
 
 @pytest.mark.parametrize(
     "batch_id",
-    ["..", "../bad", "bad/name", r"bad\name", ".", "D:escape", "a:b", ""],
+    [
+        "..",
+        "../bad",
+        "bad/name",
+        r"bad\name",
+        ".",
+        "D:escape",
+        "a:b",
+        "",
+        "week.",
+        "week..",
+    ],
 )
 def test_store_rejects_invalid_batch_ids_without_writing_outside_root(
     tmp_path, batch_id: str

@@ -65,5 +65,9 @@ class InsightStore:
 
     @staticmethod
     def _validate_batch_id(batch_id: str) -> None:
-        if batch_id in {".", ".."} or not _BATCH_ID_PATTERN.fullmatch(batch_id):
+        if (
+            batch_id in {".", ".."}
+            or batch_id.endswith(".")
+            or not _BATCH_ID_PATTERN.fullmatch(batch_id)
+        ):
             raise ValueError(f"Invalid batch_id: {batch_id!r}")
