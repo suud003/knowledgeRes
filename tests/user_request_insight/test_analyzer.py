@@ -91,6 +91,30 @@ def test_analyze_clusters_limits_and_preserves_evidence_questions() -> None:
     assert len(opportunities[0].evidence_questions) == 5
 
 
+def test_analyze_clusters_infers_from_representatives_after_evidence_cap() -> None:
+    questions = [
+        "普通规则问题 1",
+        "普通规则问题 2",
+        "普通规则问题 3",
+        "普通规则问题 4",
+        "普通规则问题 5",
+        "为什么我的地图没人玩，推荐曝光很少？",
+    ]
+    late_signal_cluster = cluster(
+        keywords=["规则"],
+        questions=questions,
+        rows=6,
+    )
+
+    analyzed, opportunities = analyze_clusters([late_signal_cluster])
+
+    assert analyzed[0].name == "创作者成长诊断"
+    assert analyzed[0].solution_path == "ops_config"
+    assert analyzed[0].priority == "二级"
+    assert opportunities[0].evidence_questions == questions[:5]
+    assert len(opportunities[0].evidence_questions) == 5
+
+
 def test_analyze_clusters_does_not_mutate_original_clusters() -> None:
     original = cluster(
         name="原始问题簇",

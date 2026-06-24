@@ -81,7 +81,7 @@ def analyze_clusters(clusters: list[ClusterSummary]) -> tuple[list[ClusterSummar
 
 def _cluster_signal_text(cluster: ClusterSummary) -> str:
     parts = list(cluster.keywords)
-    parts.extend(_evidence_questions(cluster))
+    parts.extend(_representative_question_texts(cluster))
     return " ".join(str(part) for part in parts).lower()
 
 
@@ -90,8 +90,17 @@ def _contains_any(text: str, needles: list[str]) -> bool:
 
 
 def _evidence_questions(cluster: ClusterSummary, limit: int = 5) -> list[str]:
+    return _representative_question_texts(cluster, limit=limit)
+
+
+def _representative_question_texts(
+    cluster: ClusterSummary, limit: int | None = None
+) -> list[str]:
     questions: list[str] = []
-    for representative in cluster.representative_questions[:limit]:
+    representatives = cluster.representative_questions
+    if limit is not None:
+        representatives = representatives[:limit]
+    for representative in representatives:
         question = representative.get("question") or representative.get("content")
         if question is None:
             continue
