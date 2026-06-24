@@ -4,6 +4,7 @@ import csv
 import io
 
 import pytest
+import starlette.formparsers
 from fastapi.testclient import TestClient
 
 from user_request_insight import server as server_module
@@ -138,16 +139,18 @@ def test_upload_rejects_files_over_max_upload_size(tmp_path, monkeypatch) -> Non
     assert client.get("/api/datasets/week-large").status_code == 404
 
 
-def test_upload_rejects_oversized_content_length_before_temp_file(
+def test_upload_rejects_oversized_content_length_before_multipart_spooling(
     tmp_path, monkeypatch
 ) -> None:
     monkeypatch.setattr(server_module, "MAX_UPLOAD_BYTES", 1)
 
-    def fail_if_temp_file_created(*args, **kwargs):
-        raise AssertionError("temp file should not be created")
+    def fail_if_multipart_spools_file(*args, **kwargs):
+        raise AssertionError("multipart parser should not spool file")
 
     monkeypatch.setattr(
-        server_module.tempfile, "NamedTemporaryFile", fail_if_temp_file_created
+        starlette.formparsers,
+        "SpooledTemporaryFile",
+        fail_if_multipart_spools_file,
     )
     client = _client(tmp_path)
 

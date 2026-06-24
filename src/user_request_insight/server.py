@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from user_request_insight.analyzer import analyze_clusters
@@ -46,6 +46,15 @@ def create_app(store: InsightStore | None = None) -> FastAPI:
     insight_store = store or InsightStore(DEFAULT_STORE_DIR)
     api = FastAPI(title="User Request Insight Workbench")
 
+    @api.middleware("http")
+    async def reject_oversized_uploads(request: Request, call_next):
+        if request.url.path == "/api/upload" and _content_length_exceeds_limit(request):
+            return JSONResponse(
+                {"detail": "Upload too large"},
+                status_code=413,
+            )
+        return await call_next(request)
+
     if STATIC_DIR.exists():
         api.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -73,15 +82,12 @@ def create_app(store: InsightStore | None = None) -> FastAPI:
 
     @api.post("/api/upload")
     def upload_dataset(
-        request: Request,
         file: UploadFile = File(...),
         batch_id: str = Form(...),
         cluster_count: int = Form(12),
     ):
         tmp_path: Path | None = None
         try:
-            if _content_length_exceeds_limit(request):
-                raise HTTPException(status_code=413, detail="Upload too large")
             if cluster_count < 1:
                 raise HTTPException(
                     status_code=400, detail="cluster_count must be at least 1"
