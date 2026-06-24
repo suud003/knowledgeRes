@@ -62,7 +62,11 @@ def test_keeps_real_questions_that_mention_template_terms() -> None:
     assert is_real_user_request(
         "How do I extract action from video while keeping character animation smooth?"
     )
+    assert is_real_user_request(
+        "How do I extract main content of image and generate combined object without losing details?"
+    )
     assert is_real_user_request("视频里的动作不流畅，怎么优化角色动画？")
     assert is_real_user_request("图片主体内容识别失败怎么办？")
     assert is_real_user_request("我想根据图片主体内容生成玩法说明，应该怎么写？")
     assert is_real_user_request("我从视频里提取动作后角色动画不流畅，怎么优化？")
+    assert is_real_user_request("如何提取图片主体内容并生成组合物但保持比例？")
