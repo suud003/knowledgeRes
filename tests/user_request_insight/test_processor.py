@@ -64,6 +64,8 @@ def test_process_csv_filters_and_derives_request_records(tmp_path) -> None:
     assert dataset.requests[0].solution_path == "model"
     assert dataset.requests[0].priority == "二级"
     assert dataset.requests[1].intent_leaf == "modgen"
+    assert dataset.requests[1].product_category == "组合物生成/拼装创作"
+    assert dataset.requests[1].solution_path == "model"
     assert dataset.filtered_counts == {"low_information": 1}
 
 
@@ -85,6 +87,25 @@ def test_process_csv_maps_diagnostic_risk_questions_to_code(tmp_path) -> None:
     assert dataset.requests[0].product_category == "检测诊断/风险报告"
     assert dataset.requests[0].solution_path == "code"
     assert dataset.requests[0].priority == "一级"
+
+
+def test_process_csv_prioritizes_diagnostic_terms_over_generation(tmp_path) -> None:
+    csv_path = tmp_path / "diagnostic-generation.csv"
+    _write_csv(
+        csv_path,
+        [
+            {
+                **REQUIRED_ROW,
+                "intent": r'["modgen"]',
+                "content": "组合物生成后检测报告显示有风险",
+            }
+        ],
+    )
+
+    dataset = process_csv(csv_path, batch_id="week-diagnostic-generation")
+
+    assert dataset.requests[0].product_category == "检测诊断/风险报告"
+    assert dataset.requests[0].solution_path == "code"
 
 
 def test_process_csv_prioritizes_editor_category_over_config_cluster(tmp_path) -> None:

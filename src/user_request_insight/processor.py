@@ -110,17 +110,17 @@ def validate_columns(df: pd.DataFrame) -> None:
 
 def product_category(intent: str, text: str) -> str:
     combined = f"{intent} {text}".lower()
+    if _has_any(
+        combined,
+        ("risk", "report", "error", "failed", "检测报告", "风险", "试玩", "报错", "失败", "异常"),
+    ):
+        return "检测诊断/风险报告"
     if _has_any(combined, ("modgen", "generate", "combining", "combine", "组合物", "拼装", "道具")):
         return "组合物生成/拼装创作"
     if _has_any(combined, ("search", "recommend", "素材", "搜索", "推荐")):
         return "素材搜索/推荐"
     if _has_any(combined, ("animation", "action", "emote", "动作", "动画", "角色")):
         return "动作提取/角色动画"
-    if _has_any(
-        combined,
-        ("risk", "report", "error", "failed", "检测报告", "风险", "试玩", "报错", "失败", "异常"),
-    ):
-        return "检测诊断/风险报告"
     if _has_any(
         combined,
         (
