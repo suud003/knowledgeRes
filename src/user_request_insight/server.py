@@ -18,6 +18,8 @@ from user_request_insight.storage import DEFAULT_STORE_DIR, InsightStore
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+MAX_MULTIPART_OVERHEAD_BYTES = 1024 * 1024
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + MAX_MULTIPART_OVERHEAD_BYTES
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 
@@ -26,7 +28,7 @@ def _content_length_exceeds_limit(request: Request) -> bool:
     if content_length is None:
         return False
     try:
-        return int(content_length) > MAX_UPLOAD_BYTES
+        return int(content_length) > MAX_REQUEST_BYTES
     except ValueError:
         return False
 

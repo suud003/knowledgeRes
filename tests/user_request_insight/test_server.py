@@ -38,6 +38,12 @@ def _client(tmp_path) -> TestClient:
     return TestClient(app)
 
 
+def _csv_bytes(tmp_path, rows: list[dict[str, str]]) -> bytes:
+    csv_path = tmp_path / "requests.csv"
+    _write_csv(csv_path, rows)
+    return csv_path.read_bytes()
+
+
 def test_upload_and_fetch_dataset(tmp_path) -> None:
     csv_path = tmp_path / "requests.csv"
     _write_csv(csv_path, [REQUIRED_ROW])
@@ -142,7 +148,7 @@ def test_upload_rejects_files_over_max_upload_size(tmp_path, monkeypatch) -> Non
 def test_upload_rejects_oversized_content_length_before_multipart_spooling(
     tmp_path, monkeypatch
 ) -> None:
-    monkeypatch.setattr(server_module, "MAX_UPLOAD_BYTES", 1)
+    monkeypatch.setattr(server_module, "MAX_REQUEST_BYTES", 1)
 
     def fail_if_multipart_spools_file(*args, **kwargs):
         raise AssertionError("multipart parser should not spool file")
@@ -163,6 +169,24 @@ def test_upload_rejects_oversized_content_length_before_multipart_spooling(
     assert response.status_code == 413
     assert response.json()["detail"] == "Upload too large"
     assert client.get("/api/datasets/week-content-length").status_code == 404
+
+
+def test_upload_allows_multipart_overhead_when_file_is_within_limit(
+    tmp_path, monkeypatch
+) -> None:
+    content = _csv_bytes(tmp_path, [REQUIRED_ROW])
+    monkeypatch.setattr(server_module, "MAX_UPLOAD_BYTES", len(content))
+    monkeypatch.setattr(server_module, "MAX_REQUEST_BYTES", len(content) + 4096)
+    client = _client(tmp_path)
+
+    response = client.post(
+        "/api/upload",
+        data={"batch_id": "week-near-limit"},
+        files={"file": ("requests.csv", content, "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["batch"]["batch_id"] == "week-near-limit"
 
 
 def test_streaming_copy_rejects_files_over_max_upload_size(tmp_path, monkeypatch) -> None:
