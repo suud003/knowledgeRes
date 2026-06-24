@@ -155,6 +155,32 @@ def test_analyze_clusters_keeps_strong_performance_report_as_code() -> None:
     assert analyzed[0].priority == "一级"
 
 
+def test_analyze_clusters_maps_english_editor_failure_to_ops_config() -> None:
+    editor_failure_cluster = cluster(
+        keywords=["editor", "permission", "failed"],
+        questions=["editor permission failed"],
+    )
+
+    analyzed, _ = analyze_clusters([editor_failure_cluster])
+
+    assert analyzed[0].name == "编辑器配置与权限指引"
+    assert analyzed[0].solution_path == "ops_config"
+    assert analyzed[0].priority == "二级"
+
+
+def test_analyze_clusters_keeps_english_performance_report_failure_as_code() -> None:
+    performance_failure_cluster = cluster(
+        keywords=["performance", "report", "failed"],
+        questions=["performance report failed"],
+    )
+
+    analyzed, _ = analyze_clusters([performance_failure_cluster])
+
+    assert analyzed[0].name == "性能诊断与风险定位"
+    assert analyzed[0].solution_path == "code"
+    assert analyzed[0].priority == "一级"
+
+
 def test_analyze_clusters_limits_and_preserves_evidence_questions() -> None:
     questions = [f"代表问题 {index}" for index in range(1, 8)]
     evidence_cluster = cluster(
