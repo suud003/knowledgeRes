@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import csv
+import io
 
+import pytest
 from fastapi.testclient import TestClient
 
 from user_request_insight import server as server_module
@@ -134,6 +136,43 @@ def test_upload_rejects_files_over_max_upload_size(tmp_path, monkeypatch) -> Non
     assert response.status_code == 413
     assert response.json()["detail"] == "Upload too large"
     assert client.get("/api/datasets/week-large").status_code == 404
+
+
+def test_upload_rejects_oversized_content_length_before_temp_file(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(server_module, "MAX_UPLOAD_BYTES", 1)
+
+    def fail_if_temp_file_created(*args, **kwargs):
+        raise AssertionError("temp file should not be created")
+
+    monkeypatch.setattr(
+        server_module.tempfile, "NamedTemporaryFile", fail_if_temp_file_created
+    )
+    client = _client(tmp_path)
+
+    response = client.post(
+        "/api/upload",
+        data={"batch_id": "week-content-length"},
+        files={"file": ("requests.csv", b"x", "text/csv")},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Upload too large"
+    assert client.get("/api/datasets/week-content-length").status_code == 404
+
+
+def test_streaming_copy_rejects_files_over_max_upload_size(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(server_module, "MAX_UPLOAD_BYTES", 8)
+
+    upload = type("Upload", (), {"file": io.BytesIO(b"012345678")})()
+    target = tmp_path / "upload.csv"
+
+    with pytest.raises(server_module.HTTPException) as exc_info:
+        server_module._copy_upload_to_path(upload, target)
+
+    assert exc_info.value.status_code == 413
+    assert exc_info.value.detail == "Upload too large"
 
 
 def test_index_returns_200_without_static_frontend(tmp_path) -> None:

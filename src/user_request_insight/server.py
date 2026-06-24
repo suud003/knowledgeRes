@@ -6,7 +6,7 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -19,6 +19,26 @@ from user_request_insight.storage import DEFAULT_STORE_DIR, InsightStore
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+def _content_length_exceeds_limit(request: Request) -> bool:
+    content_length = request.headers.get("content-length")
+    if content_length is None:
+        return False
+    try:
+        return int(content_length) > MAX_UPLOAD_BYTES
+    except ValueError:
+        return False
+
+
+def _copy_upload_to_path(file: UploadFile, path: Path) -> None:
+    copied_bytes = 0
+    with path.open("wb") as handle:
+        while chunk := file.file.read(UPLOAD_CHUNK_BYTES):
+            copied_bytes += len(chunk)
+            if copied_bytes > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Upload too large")
+            handle.write(chunk)
 
 
 def create_app(store: InsightStore | None = None) -> FastAPI:
@@ -53,12 +73,15 @@ def create_app(store: InsightStore | None = None) -> FastAPI:
 
     @api.post("/api/upload")
     def upload_dataset(
+        request: Request,
         file: UploadFile = File(...),
         batch_id: str = Form(...),
         cluster_count: int = Form(12),
     ):
         tmp_path: Path | None = None
         try:
+            if _content_length_exceeds_limit(request):
+                raise HTTPException(status_code=413, detail="Upload too large")
             if cluster_count < 1:
                 raise HTTPException(
                     status_code=400, detail="cluster_count must be at least 1"
@@ -66,14 +89,7 @@ def create_app(store: InsightStore | None = None) -> FastAPI:
             insight_store.batch_dir(batch_id)
             with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as handle:
                 tmp_path = Path(handle.name)
-                copied_bytes = 0
-                while chunk := file.file.read(UPLOAD_CHUNK_BYTES):
-                    copied_bytes += len(chunk)
-                    if copied_bytes > MAX_UPLOAD_BYTES:
-                        raise HTTPException(
-                            status_code=413, detail="Upload too large"
-                        )
-                    handle.write(chunk)
+            _copy_upload_to_path(file, tmp_path)
 
             processed = process_csv(tmp_path, batch_id=batch_id)
             clustered_requests, clusters = cluster_questions(
