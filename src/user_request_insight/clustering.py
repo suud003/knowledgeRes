@@ -146,8 +146,16 @@ def _top_keywords(
 
     weights = matrix[row_indexes].mean(axis=0).A1
     ranked_indexes = weights.argsort()[::-1]
-    return [
-        str(feature_names[index])
-        for index in ranked_indexes
-        if weights[index] > 0
-    ][:limit]
+    keywords: list[str] = []
+    seen: set[str] = set()
+    for index in ranked_indexes:
+        if weights[index] <= 0:
+            continue
+        keyword = str(feature_names[index]).strip()
+        if not keyword or keyword in seen:
+            continue
+        keywords.append(keyword)
+        seen.add(keyword)
+        if len(keywords) == limit:
+            break
+    return keywords

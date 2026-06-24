@@ -86,6 +86,7 @@ def test_cluster_questions_extracts_short_chinese_keywords() -> None:
 
     assert summaries[0].keywords
     assert all(keyword not in {item.content for item in records} for keyword in summaries[0].keywords)
+    assert all(keyword == keyword.strip() and keyword for keyword in summaries[0].keywords)
     assert any(2 <= len(keyword.replace(" ", "")) <= 4 for keyword in summaries[0].keywords)
 
 
