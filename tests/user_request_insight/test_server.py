@@ -4,6 +4,7 @@ import csv
 
 from fastapi.testclient import TestClient
 
+from user_request_insight import server as server_module
 from user_request_insight.server import create_app
 from user_request_insight.storage import InsightStore
 
@@ -101,6 +102,38 @@ def test_invalid_batch_id_upload_returns_400_without_writing_outside_store(tmp_p
     assert "Invalid batch_id" in response.json()["detail"]
     assert not (tmp_path / "escape").exists()
     assert not (tmp_path / "store" / "batches" / "escape").exists()
+
+
+def test_upload_rejects_cluster_count_below_one_without_creating_dataset(tmp_path) -> None:
+    csv_path = tmp_path / "requests.csv"
+    _write_csv(csv_path, [REQUIRED_ROW])
+    client = _client(tmp_path)
+
+    with csv_path.open("rb") as handle:
+        response = client.post(
+            "/api/upload",
+            data={"batch_id": "week-zero", "cluster_count": "0"},
+            files={"file": ("requests.csv", handle, "text/csv")},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "cluster_count must be at least 1"
+    assert client.get("/api/datasets/week-zero").status_code == 404
+
+
+def test_upload_rejects_files_over_max_upload_size(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(server_module, "MAX_UPLOAD_BYTES", 8)
+    client = _client(tmp_path)
+
+    response = client.post(
+        "/api/upload",
+        data={"batch_id": "week-large"},
+        files={"file": ("large.csv", b"012345678", "text/csv")},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Upload too large"
+    assert client.get("/api/datasets/week-large").status_code == 404
 
 
 def test_index_returns_200_without_static_frontend(tmp_path) -> None:

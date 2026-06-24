@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from dataclasses import replace
 from pathlib import Path
@@ -18,6 +17,8 @@ from user_request_insight.storage import DEFAULT_STORE_DIR, InsightStore
 
 
 STATIC_DIR = Path(__file__).parent / "static"
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 
 def create_app(store: InsightStore | None = None) -> FastAPI:
@@ -58,10 +59,21 @@ def create_app(store: InsightStore | None = None) -> FastAPI:
     ):
         tmp_path: Path | None = None
         try:
+            if cluster_count < 1:
+                raise HTTPException(
+                    status_code=400, detail="cluster_count must be at least 1"
+                )
             insight_store.batch_dir(batch_id)
             with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as handle:
                 tmp_path = Path(handle.name)
-                shutil.copyfileobj(file.file, handle)
+                copied_bytes = 0
+                while chunk := file.file.read(UPLOAD_CHUNK_BYTES):
+                    copied_bytes += len(chunk)
+                    if copied_bytes > MAX_UPLOAD_BYTES:
+                        raise HTTPException(
+                            status_code=413, detail="Upload too large"
+                        )
+                    handle.write(chunk)
 
             processed = process_csv(tmp_path, batch_id=batch_id)
             clustered_requests, clusters = cluster_questions(
