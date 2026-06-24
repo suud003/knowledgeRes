@@ -43,7 +43,10 @@ class InsightStore:
         with (self.batch_dir(batch_id) / "dataset.json").open(
             "r", encoding="utf-8"
         ) as handle:
-            return json.load(handle)
+            payload = json.load(handle)
+        if isinstance(payload, dict):
+            _backfill_opportunity_cluster_identity(payload)
+        return payload
 
     def list_batches(self) -> list[dict[str, object]]:
         summaries = []
@@ -71,3 +74,21 @@ class InsightStore:
             or not _BATCH_ID_PATTERN.fullmatch(batch_id)
         ):
             raise ValueError(f"Invalid batch_id: {batch_id!r}")
+
+
+def _backfill_opportunity_cluster_identity(payload: dict[str, object]) -> None:
+    clusters = payload.get("clusters")
+    opportunities = payload.get("opportunities")
+    if not isinstance(clusters, list) or not isinstance(opportunities, list):
+        return
+
+    for index, opportunity in enumerate(opportunities):
+        if not isinstance(opportunity, dict) or index >= len(clusters):
+            continue
+        cluster = clusters[index]
+        if not isinstance(cluster, dict):
+            continue
+        if "cluster_id" not in opportunity and "cluster_id" in cluster:
+            opportunity["cluster_id"] = cluster["cluster_id"]
+        if "cluster_name" not in opportunity and "name" in cluster:
+            opportunity["cluster_name"] = cluster["name"]

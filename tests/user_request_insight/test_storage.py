@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from user_request_insight.models import (
@@ -72,6 +74,76 @@ def test_store_persists_clusters_and_opportunities(tmp_path) -> None:
     assert loaded["opportunities"][0]["solution_path"] == "ops_config"
     assert loaded["opportunities"][0]["cluster_id"] == 1
     assert loaded["opportunities"][0]["cluster_name"] == "Editor setup"
+
+
+def test_load_dataset_backfills_old_opportunity_cluster_identity_by_index(tmp_path) -> None:
+    store = InsightStore(tmp_path)
+    target_dir = store.batch_dir("week-old")
+    target_dir.mkdir(parents=True)
+    payload = dataset("week-old").to_dict()
+    payload["clusters"] = [
+        {
+            "cluster_id": 7,
+            "name": "Legacy cluster",
+            "rows": 3,
+            "representative_questions": [],
+            "keywords": [],
+        }
+    ]
+    payload["opportunities"] = [
+        {
+            "title": "Legacy opportunity",
+            "evidence_count": 3,
+            "solution_path": "model",
+            "priority": "second",
+            "description": "Stored before cluster identity existed.",
+            "evidence_questions": [],
+        }
+    ]
+    (target_dir / "dataset.json").write_text(
+        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+    )
+
+    loaded = store.load_dataset("week-old")
+
+    assert loaded["opportunities"][0]["cluster_id"] == 7
+    assert loaded["opportunities"][0]["cluster_name"] == "Legacy cluster"
+
+
+def test_load_dataset_preserves_existing_opportunity_cluster_identity(tmp_path) -> None:
+    store = InsightStore(tmp_path)
+    target_dir = store.batch_dir("week-existing")
+    target_dir.mkdir(parents=True)
+    payload = dataset("week-existing").to_dict()
+    payload["clusters"] = [
+        {
+            "cluster_id": 7,
+            "name": "Indexed cluster",
+            "rows": 3,
+            "representative_questions": [],
+            "keywords": [],
+        }
+    ]
+    payload["opportunities"] = [
+        {
+            "title": "Existing opportunity",
+            "evidence_count": 3,
+            "solution_path": "model",
+            "priority": "second",
+            "description": "Already has explicit identity.",
+            "evidence_questions": [],
+            "cluster_id": 42,
+            "cluster_name": "Explicit cluster",
+        }
+    ]
+    (target_dir / "dataset.json").write_text(
+        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+    )
+
+    loaded = store.load_dataset("week-existing")
+
+    assert loaded["opportunities"][0]["cluster_id"] == 42
+    assert loaded["opportunities"][0]["cluster_name"] == "Explicit cluster"
 
 
 def test_store_round_trips_chinese_text(tmp_path) -> None:
