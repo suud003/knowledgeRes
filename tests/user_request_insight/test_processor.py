@@ -81,6 +81,8 @@ def test_priority_for_uses_plan_thresholds() -> None:
     assert priority_for(999, "model") == "二级"
     assert priority_for(1000, "model") == "一级"
     assert priority_for(1, "code") == "一级"
+    assert priority_for(999, "ops_config") == "三级"
+    assert priority_for(5, "ops_config") == "三级"
 
 
 def test_cluster_summary_defaults_serialize() -> None:

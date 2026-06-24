@@ -135,7 +135,7 @@ def solution_path_for(category: str, cluster: str) -> SolutionPath:
 def priority_for(row_count_hint: int, path: SolutionPath) -> str:
     if row_count_hint >= 1000 or path == "code":
         return "一级"
-    if row_count_hint >= 5 or path in {"model", "product_feature"}:
+    if path in {"model", "product_feature"}:
         return "二级"
     return "三级"
 
