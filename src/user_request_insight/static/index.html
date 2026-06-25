@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>用户请求洞察工作台</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">User Request Insight</p>
+          <h1>用户请求洞察工作台</h1>
+        </div>
+        <div id="statusArea" class="status-area" role="status">正在读取批次...</div>
+      </header>
+
+      <section class="upload-panel" aria-labelledby="uploadTitle">
+        <h2 id="uploadTitle">上传周度 CSV</h2>
+        <form id="uploadForm" class="upload-form">
+          <label>
+            CSV 文件
+            <input id="csvFile" name="file" type="file" accept=".csv,text/csv" required>
+          </label>
+          <label>
+            批次 ID
+            <input id="batchId" name="batch_id" type="text" placeholder="week-2026-06-24" required>
+          </label>
+          <label>
+            聚类数量
+            <input id="clusterCount" name="cluster_count" type="number" min="1" value="12" required>
+          </label>
+          <button type="submit">上传 CSV</button>
+        </form>
+      </section>
+
+      <div class="workspace">
+        <aside class="filters-panel" aria-labelledby="filtersTitle">
+          <div class="panel-heading">
+            <h2 id="filtersTitle">筛选</h2>
+            <button id="resetFilters" type="button" class="secondary-button">重置筛选</button>
+          </div>
+          <label>
+            批次
+            <select id="batchFilter"></select>
+          </label>
+          <label>
+            用户层级
+            <select id="levelFilter"></select>
+          </label>
+          <label>
+            用户意图
+            <select id="intentFilter"></select>
+          </label>
+          <label>
+            语言
+            <select id="languageFilter"></select>
+          </label>
+          <label>
+            场景
+            <select id="sceneFilter"></select>
+          </label>
+          <label>
+            问题簇
+            <select id="clusterFilter"></select>
+          </label>
+          <label>
+            解决路径
+            <select id="solutionFilter"></select>
+          </label>
+          <label>
+            优先级
+            <select id="priorityFilter"></select>
+          </label>
+          <label>
+            关键词
+            <input id="keywordFilter" type="search" placeholder="搜索用户原始问题">
+          </label>
+        </aside>
+
+        <main class="main-content">
+          <section class="metrics-panel" aria-labelledby="metricsTitle">
+            <h2 id="metricsTitle">核心指标</h2>
+            <div id="metricsArea" class="metrics-grid">
+              <article class="metric">
+                <div class="metric-label">原始请求</div>
+                <div class="metric-value">0</div>
+              </article>
+              <article class="metric">
+                <div class="metric-label">真实诉求</div>
+                <div class="metric-value">0</div>
+              </article>
+              <article class="metric">
+                <div class="metric-label">已过滤</div>
+                <div class="metric-value">0</div>
+              </article>
+            </div>
+          </section>
+
+          <section class="content-panel" aria-labelledby="clustersTitle">
+            <div class="panel-heading">
+              <h2 id="clustersTitle">问题簇总览</h2>
+              <span id="clusterCountText" class="count-label"></span>
+            </div>
+            <div id="clustersOverview" class="section-grid"></div>
+          </section>
+
+          <section class="content-panel" aria-labelledby="opportunitiesTitle">
+            <div class="panel-heading">
+              <h2 id="opportunitiesTitle">AI 功能机会池</h2>
+              <span id="opportunityCountText" class="count-label"></span>
+            </div>
+            <div id="opportunitiesPool" class="section-grid"></div>
+          </section>
+
+          <section class="content-panel" aria-labelledby="questionAlbumTitle">
+            <div class="panel-heading">
+              <h2 id="questionAlbumTitle">用户问题专辑</h2>
+              <span id="questionCountText" class="count-label"></span>
+            </div>
+            <div id="questionAlbum" class="question-list"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
